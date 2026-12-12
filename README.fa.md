@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# Claude Sidebar Sync: چت‌های محلی Claude Code بعد از عوض کردن اکانت
+# چت‌های محلی Claude Code بعد از عوض کردن اکانت (Claude Sidebar Sync)
 
 [English](README.md) | **فارسی**
 
