@@ -48,6 +48,9 @@ sealed class Box
         File.WriteAllText(f, "{\"type\":\"queue-operation\",\"sessionId\":\"" + cli + "\"}\n{\"type\":\"user\",\"sessionId\":\"" + cli + "\",\"cwd\":" + Json.Quote(cwd) + ",\"message\":\"سلام\"}\n");
         return f;
     }
+    // Where Claude itself keeps the text of a chat of this project.
+    public string HomeDir(string cwd) { return Path.Combine(Env.ProjectsDir, System.Text.RegularExpressions.Regex.Replace(cwd, "[^A-Za-z0-9]", "-")); }
+    public void Home(string cli, string cwd, string text) { File.Delete(Text(cli)); File.WriteAllText(Path.Combine(Directory.CreateDirectory(HomeDir(cwd)).FullName, cli + ".jsonl"), text); }
     public string Chat(string acc, string title, string cwd = @"D:\پروژه", string sid = null, string cli = null, long last = 1000, bool archived = false, string[] prior = null, string extra = "")
     {
         sid = sid ?? Id(); cli = cli ?? Id(); cwd = Real(cwd);
@@ -465,7 +468,6 @@ static class T
             one("transcript deleted", (b, s) => File.Delete(b.Text(b.Cli(b.A, s))));
             one("transcript of another project", (b, s) => { string c = b.Cli(b.A, s); File.WriteAllText(b.Text(c), "{\"sessionId\":\"" + c + "\",\"cwd\":\"C:\\\\other\"}\n"); });
             one("transcript doubled", (b, s) => b.Transcript(b.Cli(b.A, s), @"D:\else"));
-            one("project folder removed", (b, s) => Directory.Delete(Path.Combine(b.Dir, "پروژه"), true));
             one("source deleted with marker", (b, s) => File.WriteAllText(Path.Combine(b.A, "deleted_" + s), "1"));
             one("source card removed", (b, s) => File.Delete(b.CardFile(b.A, s)));
             one("source card edited", (b, s) => Edit(b.CardFile(b.A, s), "\"x\"", "\"y\""));
@@ -550,9 +552,27 @@ static class T
             foreach (string m in Directory.GetFiles(b.Dir, "manifest.json", SearchOption.AllDirectories).Where(x => x.Contains("bk"))) { var d = Json.Parse(File.ReadAllText(m)); string rel = d.Get("backup").Get("texts").Items[0].GetString("rel"), body = d.Get("backup").Raw.Replace(Json.Quote(rel), Json.Quote("../" + cli + ".jsonl")); File.WriteAllText(m, Json.Object(new[] { Json.M("schema", "1"), Json.M("sum", Json.Quote(Files.Sha(Files.Utf8(body)))), Json.M("backup", body) })); }
             Is(e.AllBackups().All(x => x.Texts.Count == 0) && !File.Exists(Path.Combine(b.Env.ClaudeConfigDir, cli + ".jsonl")), "redirected entry is rejected");
         });
-        Test("missing project folder: chat is not written and is named as a problem; it syncs when the folder is back", () =>
+        Test("missing project folder: the chat is listed in the other account just as in its own", () =>
         {
-            var b = new Box(); string s = b.Chat(b.A, "x", cwd: @"D:\gone"); Directory.Delete(Path.Combine(b.Dir, "gone")); var e = b.Live(); Is(Changes(e) == 0 && e.Preview(e.Scan()).Single(i => i.IsProblem).Detail == Why.NoFolder, "named"); Directory.CreateDirectory(Path.Combine(b.Dir, "gone")); Is(Sync(e).Done == 1, "back");
+            var b = new Box(); string s = b.Chat(b.A, "x", cwd: @"D:\gone"); Directory.Delete(Path.Combine(b.Dir, "gone")); var e = b.Live(); string tr = b.TranscriptHashes(); Is(Sync(e).Done == 1 && b.Has(b.B, s) && Changes(e) == 0, "synced"); Is(!Directory.Exists(Path.Combine(b.Dir, "gone")) && b.TranscriptHashes() == tr, "nothing created or changed");
+        });
+        Test("forked chats: text that starts with the parent's records, larger than 8 MB, or without own records", () =>
+        {
+            var b = new Box(); string cwd = Path.Combine(b.Dir, "پروژه"), par = Box.Id(); Func<string, string, string> rec = (id, w) => "{\"type\":\"user\",\"sessionId\":\"" + id + "\",\"cwd\":" + Json.Quote(w) + ",\"message\":\"m\"}\n";
+            string s1 = b.Chat(b.A, "new fork"), s2 = b.Chat(b.A, "long fork"), s3 = b.Chat(b.A, "fork in a subfolder"), s4 = b.Chat(b.A, "not its place"), s5 = b.Chat(b.A, "other project"); string c2 = b.Cli(b.A, s2);
+            b.Home(b.Cli(b.A, s1), cwd, rec(par, cwd)); File.WriteAllText(b.Text(c2), rec(par, cwd) + "{\"sessionId\":\"" + par + "\",\"message\":\"" + new string('a', 9 << 20) + "\"}\n" + rec(c2, cwd));
+            b.Home(b.Cli(b.A, s3), cwd, rec(par, Path.Combine(cwd, "src"))); File.WriteAllText(b.Text(b.Cli(b.A, s4)), rec(par, cwd)); b.Home(b.Cli(b.A, s5), cwd, rec(par, @"C:\other"));
+            var e = b.Live(); string tr = b.TranscriptHashes(); Is(Sync(e).Done == 3 && b.Has(b.B, s1) && b.Has(b.B, s2) && b.Has(b.B, s3), "three forks synced"); Is(N(e, Kind.NotEligible) == 2 && !b.Has(b.B, s4) && !b.Has(b.B, s5), "no proof, no sync"); Is(b.TranscriptHashes() == tr, "transcripts unchanged");
+            string report = string.Join("\n", Doctor.Report(e, new Snapshot { Accounts = e.Scan(), Items = e.Preview(e.Scan()), NewFields = new List<string>() })); Is(report.Contains("other/project=1") && report.Contains("other/elsewhere=1") && !report.Contains("not its place") && !report.Contains("پروژه"), "report names the shape, not the chat");
+        });
+        Test("two texts with one ID: the one in Claude's folder for the project counts; otherwise the chat is left alone", () =>
+        {
+            var b = new Box(); string cwd = Path.Combine(b.Dir, "پروژه"), s = b.Chat(b.A, "moved"), c = b.Cli(b.A, s), u = b.Chat(b.A, "unclear"); b.Transcript(b.Cli(b.A, u), @"D:\else"); string own = "{\"sessionId\":\"" + c + "\",\"cwd\":" + Json.Quote(cwd) + "}\n"; b.Transcript(c, @"D:\else"); File.WriteAllText(Path.Combine(Directory.CreateDirectory(b.HomeDir(cwd)).FullName, c + ".jsonl"), own);
+            var e = b.Live(); string tr = b.TranscriptHashes(); Is(Sync(e).Done == 1 && b.Has(b.B, s) && !b.Has(b.B, u), "only the clear one"); Is(b.TranscriptHashes() == tr, "transcripts unchanged");
+        });
+        Test("Claude's folder name for a project, with Persian letters and for very long paths", () =>
+        {
+            Is(Scanner.IsHome(@"C:\p\D-----\x.jsonl", @"D:\شعر") && Scanner.IsHome(@"C:\p\d--a-b-02\x.jsonl", @"D:\a b.02\") && !Scanner.IsHome(@"C:\p\D----\x.jsonl", @"D:\شعر"), "short"); string deep = @"D:\" + new string('x', 250); Is(Scanner.IsHome(@"C:\p\D--" + new string('x', 197) + "-1ab2c\\x.jsonl", deep) && !Scanner.IsHome(@"C:\p\D--" + new string('x', 150) + "\\x.jsonl", deep), "long");
         });
         Test("numbers per account: total, synced, waiting, problems", () =>
         {
@@ -878,7 +898,7 @@ static class T
             try
             {
                 Is(RunExe(V3Setup, sb) == 0 && FileVersionInfo.GetVersionInfo(exe).FileVersion == "3.0.0.0", "V3 installed"); Directory.CreateDirectory(e.StateDir); File.WriteAllText(Path.Combine(e.StateDir, "settings.json"), "{\"schema\":1,\"approved\":{" + Json.Quote(b.Key(b.A)) + ":\"\"," + Json.Quote(b.Key(b.B)) + ":\"\"},\"liveWrites\":true,\"validated\":true,\"automatic\":true,\"paused\":false}"); File.WriteAllText(Path.Combine(e.StateDir, "ledger.json"), "{\"schema\":1,\"sessions\":{}}");
-                Is(RunExe(Path.Combine(Bin, "Setup.exe"), sb) == 0 && FileVersionInfo.GetVersionInfo(exe).FileVersion == "6.0.0.0", "V6 in place"); Process.Start(exe, "--tray --sandbox \"" + e.Sandbox + "\"").Dispose(); Is(Wait(() => IsAlive(e), 10000), "starts"); Thread.Sleep(7000); Is(b.SidebarHashes() == side, "nothing written"); Is(Directory.GetFiles(e.StateDir, "*.bad-*").Length == 2, "old state kept aside"); Is(Product.CloseRunning(e), "closes");
+                Is(RunExe(Path.Combine(Bin, "Setup.exe"), sb) == 0 && FileVersionInfo.GetVersionInfo(exe).FileVersion == "6.1.0.0", "V6 in place"); Process.Start(exe, "--tray --sandbox \"" + e.Sandbox + "\"").Dispose(); Is(Wait(() => IsAlive(e), 10000), "starts"); Thread.Sleep(7000); Is(b.SidebarHashes() == side, "nothing written"); Is(Directory.GetFiles(e.StateDir, "*.bad-*").Length == 2, "old state kept aside"); Is(Product.CloseRunning(e), "closes");
             }
             finally { Product.CloseRunning(e); Registry.CurrentUser.DeleteSubKeyTree(e.RegistryBase, false); }
         });
@@ -889,7 +909,7 @@ static class T
             try
             {
                 Is(RunExe(V4Setup, sb) == 0 && FileVersionInfo.GetVersionInfo(exe).FileVersion == "4.0.0.0", "V4 installed"); Directory.CreateDirectory(e.StateDir); File.WriteAllText(Path.Combine(e.StateDir, "settings.json"), "{\"schema\":2,\"approved\":{" + Json.Quote(b.Key(b.A)) + ":\"\"," + Json.Quote(b.Key(b.B)) + ":\"\"},\"acceptedKeys\":[],\"liveWrites\":true,\"validated\":true,\"automatic\":true,\"paused\":false}"); File.WriteAllText(Path.Combine(e.StateDir, "ledger.json"), "{\"schema\":2,\"sessions\":{" + Json.Quote(b.Key(b.B) + "|local_" + s) + ":{\"title\":\"x\",\"cli\":\"" + b.Cli(b.A, s) + "\"}}}");
-                Is(RunExe(Path.Combine(Bin, "Setup.exe"), sb) == 0 && FileVersionInfo.GetVersionInfo(exe).FileVersion == "6.0.0.0", "V6 in place"); Process.Start(exe, "--tray --sandbox \"" + e.Sandbox + "\"").Dispose(); Is(Wait(() => IsAlive(e), 10000), "starts"); Thread.Sleep(7000); Is(b.SidebarHashes() == side, "nothing written"); Is(Product.CloseRunning(e), "closes");
+                Is(RunExe(Path.Combine(Bin, "Setup.exe"), sb) == 0 && FileVersionInfo.GetVersionInfo(exe).FileVersion == "6.1.0.0", "V6 in place"); Process.Start(exe, "--tray --sandbox \"" + e.Sandbox + "\"").Dispose(); Is(Wait(() => IsAlive(e), 10000), "starts"); Thread.Sleep(7000); Is(b.SidebarHashes() == side, "nothing written"); Is(Product.CloseRunning(e), "closes");
                 var en = b.Live(); Is(N(en, Kind.Missing) == 1 && Changes(en) == 0, "a chat that V4 knew is not added silently"); b.Chat(b.A, "y"); Is(Sync(en).Done == 1 && en.AllBackups().Count == 1, "works");
                 Is(RunExe(Path.Combine(Product.InstallDir(e), Product.Uninstaller), "--uninstall --remove-state " + sb) == 0 && Wait(() => !Directory.Exists(Product.InstallDir(e)) && !Directory.Exists(Path.Combine(e.StateDir, "journal")), 30000), "uninstalled with state"); Is(Directory.Exists(Path.Combine(e.StateDir, "backups")) && !File.Exists(Path.Combine(e.StateDir, "settings.json")), "backups kept, settings gone");
             }

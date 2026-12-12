@@ -10,7 +10,7 @@ namespace SidebarSync.Core
             Listed = "the same conversation is already listed", ListedTwice = "this conversation is listed twice in this account",
             Titles = "different titles; both kept", Conversations = "copies point to different conversations", Folders = "copies name different project folders", MixedRemote = "another copy of this record is a cloud or remote session",
             Remote = "cloud or remote session", DeletedHere = "deleted in its own account", NoText = "no local transcript", ManyTexts = "more than one transcript has this ID",
-            TextUnreadable = "transcript not readable", Unproven = "no single record of the transcript links this conversation to this project folder", NoFolder = "project folder not found",
+            TextUnreadable = "transcript not readable", Unproven = "nothing in the transcript links it to this project folder",
             Unreadable = "record cannot be read", Format = "record has an unsupported structure", UnknownFile = "unknown file", UnknownFolder = "unknown folder", Link = "folder or file is a link",
             SourceChanged = "source changed after the decision", SourceDeleted = "source was deleted after the decision", TargetChanged = "target changed after the decision", TargetAppeared = "a card appeared in the target after the decision", Decision = "the facts behind the decision changed",
             PutBack = "target changed during the write; its version was put back", BadPath = "path is outside the sidebar folder",

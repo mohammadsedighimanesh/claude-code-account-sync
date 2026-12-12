@@ -10,7 +10,7 @@ namespace SidebarSync.Core
 {
     public sealed class Card
     {
-        public string File, SessionId, CliSessionId, Cwd, OriginCwd, Title, Sha;   // File is null for a card read from a backup
+        public string File, SessionId, CliSessionId, Cwd, OriginCwd, RealCwd, Title, Sha;   // File is null for a card read from a backup
         public List<string> Prior = new List<string>();
         public bool Archived, Remote, Deleted;
         public long LastActivity;
@@ -40,7 +40,6 @@ namespace SidebarSync.Core
     public sealed class Scanner
     {
         public const int MaxCardBytes = 8 << 20;
-        const int HeadBytes = 512 * 1024, MaxHeadBytes = 8 << 20;
         const string G = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
         public static readonly Regex GuidRx = new Regex("^" + G + "\\z", RegexOptions.CultureInvariant);
         static readonly Regex CardRx = new Regex("^local_" + G + "\\.json\\z", RegexOptions.CultureInvariant);
@@ -69,7 +68,6 @@ namespace SidebarSync.Core
 
         readonly Env _env;
         Dictionary<string, List<string>> _transcripts;
-        readonly Dictionary<string, string> _identity = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public Scanner(Env env) { _env = env; }
 
@@ -177,6 +175,8 @@ namespace SidebarSync.Core
             c.Title = d.GetString("title");
             if (c.Title == null) throw new InvalidDataException("missing title");
             c.Cwd = LocalPath(d.GetString("cwd")); c.OriginCwd = LocalPath(d.GetString("originCwd"));
+            var place = d.Get("folderPlace"); string real = place == null || place.Type != JType.Object ? null : place.GetString("realPath");   // the same folder when a link or a substituted drive is used
+            try { c.RealCwd = real == null ? null : LocalPath(real); } catch (InvalidDataException) { }
             var arch = d.Get("isArchived");
             if (arch == null || arch.Type != JType.Bool) throw new InvalidDataException("missing isArchived");
             c.Archived = arch.Bool;
@@ -234,42 +234,97 @@ namespace SidebarSync.Core
         // Looks at the disk now, not at the index of the last scan.
         public List<string> FindTranscripts(string cli) { return ProjectFolders().Select(d => Path.Combine(d, cli + ".jsonl")).Where(File.Exists).ToList(); }
 
-        // null = this is a local chat whose transcript exists once and belongs to this project folder.
+        // Claude keeps the text of a chat in a folder named after the project path: every character other than A-Z, a-z and 0-9 becomes '-'.
+        // Very long names are cut after 200 characters and get a suffix.
+        public static bool IsHome(string file, string cwd)
+        {
+            string dir = Path.GetFileName(Path.GetDirectoryName(file)), n = Regex.Replace(cwd.TrimEnd('\\', '/'), "[^A-Za-z0-9]", "-");
+            return n.Length <= 200 ? Same(dir, n) : dir.StartsWith(n.Substring(0, 200) + "-", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // One text, or the one in the folder where Claude itself looks for it. Otherwise it is unclear which one is meant.
+        static string Pick(List<string> files, Card c)
+        {
+            if (files.Count == 1) return files[0];
+            foreach (string p in new[] { c.Cwd, c.OriginCwd }) { var l = files.Where(f => IsHome(f, p)).ToList(); if (l.Count > 0) return l.Count == 1 ? l[0] : null; }
+            return null;
+        }
+
+        // null = this is a local chat with a transcript that belongs to it.
+        // The project folder itself may be gone: the chat is then listed just as it is in its own account.
         // fresh: nothing remembered from the scan is used. Called right before every write.
         public string Verify(Card c, bool fresh)
         {
             if (c.Remote) return Why.Remote;
-            if (!Directory.Exists(Files.Long(c.Cwd))) return Why.NoFolder;
             List<string> files;
             if (fresh) files = FindTranscripts(c.CliSessionId); else if (!_transcripts.TryGetValue(c.CliSessionId, out files)) files = new List<string>();
-            if (files.Count != 1) return files.Count == 0 ? Why.NoText : Why.ManyTexts;
-            if (fresh) return CheckTranscript(files[0], c);
-            string key = files[0] + "|" + Norm(c.Cwd) + "|" + Norm(c.OriginCwd), r;
-            if (!_identity.TryGetValue(key, out r)) _identity[key] = r = CheckTranscript(files[0], c) ?? "";
-            return r.Length == 0 ? null : r;
+            if (files.Count == 0) return Why.NoText;
+            string file = Pick(files, c);
+            if (file == null) return Why.ManyTexts;
+            if (fresh) return CheckTranscript(file, c);
+            string key, r;
+            try { var i = new FileInfo(file); key = file + "|" + i.Length + "|" + i.LastWriteTimeUtc.Ticks + "|" + Norm(c.Cwd) + "|" + Norm(c.OriginCwd) + "|" + c.RealCwd; }
+            catch (IOException) { return Why.TextUnreadable; } catch (UnauthorizedAccessException) { return Why.TextUnreadable; }
+            lock (Proofs) if (Proofs.TryGetValue(key, out r)) return r;
+            r = CheckTranscript(file, c);
+            if (r != Why.TextUnreadable) lock (Proofs) { if (Proofs.Count > 20000) Proofs.Clear(); Proofs[key] = r; }
+            return r;
         }
+        static readonly Dictionary<string, string> Proofs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        // The proof is one single record that carries both this session ID and this project folder.
-        // An ID from one record and a folder from another prove nothing.
+        // The file name is the conversation ID. The proof that the text belongs to this project is one of:
+        // - a single record that carries both this ID and this project folder, anywhere in the file;
+        // - the file lies in Claude's folder for this project, and a record names this project folder. A forked chat starts with the
+        //   records of its parent, under the parent's ID, and may have none of its own yet.
+        // An ID from one record and a folder from another, in some other place, prove nothing.
         public static string CheckTranscript(string file, Card c)
         {
-            foreach (int size in new[] { HeadBytes, MaxHeadBytes })
+            bool home = IsHome(file, c.Cwd) || IsHome(file, c.OriginCwd);
+            try
             {
-                byte[] raw;
-                try { raw = Files.ReadShared(file, size, true); }
-                catch (IOException) { return Why.TextUnreadable; }
-                catch (UnauthorizedAccessException) { return Why.TextUnreadable; }
-                foreach (string line in new UTF8Encoding(false, false).GetString(raw).Split('\n'))
+                foreach (var n in Records(file))
                 {
-                    if (line.IndexOf(c.CliSessionId, StringComparison.OrdinalIgnoreCase) < 0 || line.IndexOf("\"cwd\"", StringComparison.Ordinal) < 0) continue;
+                    string place = Place(n.GetString("cwd"), c);
+                    if (place == "project" && (home || Same(n.GetString("sessionId"), c.CliSessionId))) return null;
+                    if (place == "inside" && home) return null;
+                }
+            }
+            catch (IOException) { return Why.TextUnreadable; }
+            catch (UnauthorizedAccessException) { return Why.TextUnreadable; }
+            return Why.Unproven;
+        }
+        static string Place(string cwd, Card c)
+        {
+            string n = Norm(cwd);
+            foreach (string p in new[] { c.Cwd, c.OriginCwd, c.RealCwd }) if (p != null && n == Norm(p)) return "project";
+            foreach (string p in new[] { c.Cwd, c.OriginCwd, c.RealCwd }) if (p != null && n.StartsWith(Norm(p) + "\\", StringComparison.Ordinal)) return "inside";
+            return "elsewhere";
+        }
+        // Records of the chat itself that name a folder and a conversation. Read one by one: these files can be larger than 100 MB.
+        static IEnumerable<JNode> Records(string file)
+        {
+            using (var r = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16), new UTF8Encoding(false, false)))
+                for (string line; (line = r.ReadLine()) != null;)
+                {
+                    if (line.IndexOf("\"cwd\"", StringComparison.Ordinal) < 0) continue;
                     JNode n;
                     try { n = Json.Parse(line); } catch (JsonFormatException) { continue; }   // cut-off line
-                    string cwd = n.GetString("cwd");
-                    if (cwd != null && Same(n.GetString("sessionId"), c.CliSessionId) && (Norm(cwd) == Norm(c.Cwd) || Norm(cwd) == Norm(c.OriginCwd))) return null;
+                    if (n.Type == JType.Object && n.GetString("cwd") != null && n.GetString("sessionId") != null && GuidRx.IsMatch(n.GetString("sessionId"))) yield return n;
                 }
-                if (raw.Length < size) break;
+        }
+
+        // For the support report: the shape of a refused chat in numbers, without names, paths or text.
+        public string Facts(Card c)
+        {
+            var l = new List<string> { "folder=" + (Directory.Exists(Files.Long(c.Cwd)) ? "yes" : "no"), "moved=" + (Norm(c.Cwd) != Norm(c.OriginCwd) ? "yes" : "no") };
+            try
+            {
+                foreach (string f in FindTranscripts(c.CliSessionId))
+                    l.Add("text[home=" + (IsHome(f, c.Cwd) ? "now" : IsHome(f, c.OriginCwd) ? "origin" : "no") + " mb=" + (new FileInfo(f).Length >> 20) + " " +
+                        string.Join(" ", Records(f).GroupBy(n => (Same(n.GetString("sessionId"), c.CliSessionId) ? "own" : "other") + "/" + Place(n.GetString("cwd"), c)).Select(g => g.Key + "=" + g.Count())) + "]");
             }
-            return Why.Unproven;
+            catch (IOException) { l.Add("unreadable"); } catch (UnauthorizedAccessException) { l.Add("unreadable"); }
+            return string.Join(" ", l);
         }
     }
 }

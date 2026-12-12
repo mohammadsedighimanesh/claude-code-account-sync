@@ -2,6 +2,13 @@
 
 Versions before 6.0.0 were not published.
 
+## 6.1.0 (2026-12-13)
+
+- Fix: forked chats were refused ("could not prove that the text belongs to this project"). Their text starts with the records of the parent chat.
+- Fix: when a chat has two text files, the one in Claude's folder for the project is used.
+- A missing project folder no longer keeps a chat out of the other accounts.
+- "Copy report" describes refused chats in numbers, without names or text.
+
 ## 6.0.0 (2026-12-12)
 
 - The window shows one state line, what to do next, a short report and five buttons. Preview, manual sync, switches and the backup window are gone.

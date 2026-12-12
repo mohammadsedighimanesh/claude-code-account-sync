@@ -25,7 +25,6 @@ namespace SidebarSync.App
             { Why.ManyTexts, new[] { "بیش از یک فایل متن با این شناسه هست", "more than one text file has this ID" } },
             { Why.TextUnreadable, new[] { "متن چت خوانده نشد", "the chat text could not be read" } },
             { Why.Unproven, new[] { "ثابت نشد که متن چت مال این پروژه است", "could not prove that the text belongs to this project" } },
-            { Why.NoFolder, new[] { "پوشه‌ی پروژه پیدا نشد", "project folder not found" } },
             { Why.Unreadable, new[] { "کارت خراب است یا خوانده نمی‌شود", "the entry is damaged or unreadable" } },
             { Why.Format, new[] { "ساختار کارت ناشناخته است", "unknown entry format" } },
             { Why.UnknownFile, new[] { "فایل ناشناخته در پوشه‌ی اکانت", "unknown file in the account folder" } },

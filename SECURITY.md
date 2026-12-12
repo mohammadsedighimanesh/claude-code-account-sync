@@ -15,10 +15,10 @@
 | `%LOCALAPPDATA%\Claude-Data\claude_*\claude-code-sessions\<acc>\<org>\local_*.json` and the same folder under `Claude*` in Roaming, Local and the Microsoft Store package `Packages\*Claude*\LocalCache` | Approved accounts: read; create or replace in live mode. Deleted only on Undo, if this tool created the card and it is unchanged. Other accounts: read only while the user opens "Choose accounts" |
 | same folder, `.css3-*` | Own temporary files |
 | same folder, other names | Names only |
-| `~/.claude/projects/*/<id>.jsonl` (or `CLAUDE_CONFIG_DIR`) | Names; first 512 KB, up to 8 MB if needed. An existing file is never opened for writing; a missing one is created only when the user restores it |
+| `~/.claude/projects/*/<id>.jsonl` (or `CLAUDE_CONFIG_DIR`) | Names; read from the start until the project folder is confirmed, the whole file if needed. An existing file is never opened for writing; a missing one is created only when the user restores it |
 | `%LOCALAPPDATA%\ClaudeSidebarSync\` | Settings, ledger, journal (last 50), log, backups |
 | Clipboard | Written only when the user presses "Copy report" |
-| Project folder named in a card | Checked for existence only |
+| Project folder named in a card | Checked for existence only, for the support report |
 | `%LOCALAPPDATA%\Programs\ClaudeSidebarSync\` | Two program files |
 | `%TEMP%\css3-uninstall-*\` | Uninstaller copy; old ones are removed by the next install |
 | Start Menu shortcut | Created and removed |

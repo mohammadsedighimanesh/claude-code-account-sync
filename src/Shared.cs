@@ -8,15 +8,15 @@ using SidebarSync.Core;
 
 [assembly: AssemblyTitle("Claude Sidebar Sync")]
 [assembly: AssemblyProduct("Claude Sidebar Sync (unofficial)")]
-[assembly: AssemblyVersion("6.0.0.0")]
+[assembly: AssemblyVersion("6.1.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
-[assembly: AssemblyFileVersion("6.0.0.0")]
+[assembly: AssemblyFileVersion("6.1.0.0")]
 
 namespace SidebarSync
 {
     public static class Product
     {
-        public const string Name = "Claude Sidebar Sync", Version = "6.0.0", Exe = "ClaudeSidebarSync.exe", Uninstaller = "Uninstall.exe", RunValue = "ClaudeSidebarSync";
+        public const string Name = "Claude Sidebar Sync", Version = "6.1.0", Exe = "ClaudeSidebarSync.exe", Uninstaller = "Uninstall.exe", RunValue = "ClaudeSidebarSync";
         public static string InstallDir(Env e) { return Path.Combine(e.LocalAppData, "Programs", "ClaudeSidebarSync"); }
         public static string RunKey(Env e) { return e.RegistryBase + @"\Microsoft\Windows\CurrentVersion\Run"; }
         public static string UninstallKey(Env e) { return e.RegistryBase + @"\Microsoft\Windows\CurrentVersion\Uninstall\ClaudeSidebarSync"; }

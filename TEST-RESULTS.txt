@@ -1,14 +1,12 @@
-Claude Sidebar Sync 6.0.0 - test results
+Claude Sidebar Sync 6.1.0 - test results
 
 REAL USE
-  5.2.0 (same sync engine): one user reported that it works with the real Claude app on Windows. No details were recorded.
-  6.0.0 with the real Claude app: NOT TESTED
+  6.1.0: one user reported that it works with the real Claude app on Windows. No details were recorded.
   Windows 10: NOT TESTED
   Real restart of Windows: NOT TESTED (simulated below)
 
 AUTOMATIC TESTS WITH GENERATED DATA (Windows 11 x64)
-  Run 1: 89 passed, 0 failed, 0 not run
-  Run 2: 89 passed, 0 failed, 0 not run
+  One full run: 92 passed, 0 failed, 0 not run
 
   PASS  A -> B -> A: both directions, then nothing left to do
   PASS  three accounts and the older folder layout
@@ -70,7 +68,10 @@ AUTOMATIC TESTS WITH GENERATED DATA (Windows 11 x64)
   PASS  backup: chosen transcripts are copied and verified; earlier parts included; originals unchanged; same text stored once
   PASS  restore from backup: card lost everywhere, then card and transcript lost; only what was chosen
   PASS  restore never overwrites: existing transcript and existing card win; a damaged or redirected backup is refused
-  PASS  missing project folder: chat is not written and is named as a problem; it syncs when the folder is back
+  PASS  missing project folder: the chat is listed in the other account just as in its own
+  PASS  forked chats: text that starts with the parent's records, larger than 8 MB, or without own records
+  PASS  two texts with one ID: the one in Claude's folder for the project counts; otherwise the chat is left alone
+  PASS  Claude's folder name for a project, with Persian letters and for very long paths
   PASS  numbers per account: total, synced, waiting, problems
   PASS  watcher: queue while open, sync after close, new sessions need no click
   PASS  watcher: automatic writes need live + validated + automatic; new account is announced, not synced
@@ -100,6 +101,6 @@ AUTOMATIC TESTS WITH GENERATED DATA (Windows 11 x64)
   PASS  CLI/Desktop process classification
   PASS  binaries: no network or crypto-store types, only the expected native calls
 
-b755771eae3b4a80c7ce44d09a336ea6bad9528496a94b3e2f63f2725d72e747  ClaudeSidebarSync.exe
-210726bcae3b829a01b6358aa79866f1d19252ef8ce8b4d7b14d5ee1124785cd  Setup.exe
-e820047d2cd12058db06c8ad3ed241aa3d0ff922ec608412a4a0514587599cb2  Tests.exe
+098a49f867d92fc4710cb92bfe7db2dc2a8b2ef223b93ebee0474bb22383ff97  ClaudeSidebarSync.exe
+e0ce6377af12f882d92641fcc17a6a1b10fbdca739aa0320e555ceb7d6eb9214  Setup.exe
+4c12ab4747eab5f7a559e7d6965996219a6c811dde49e8f41c6fff41248fdc5f  Tests.exe

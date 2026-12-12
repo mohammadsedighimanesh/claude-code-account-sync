@@ -95,6 +95,8 @@ namespace SidebarSync.App
             if (s != null)
             {
                 foreach (var g in s.Items.GroupBy(i => i.Kind + (i.Detail == null ? "" : ": " + i.Detail.Split('|')[0]))) l.Add("  " + g.Count() + " x " + g.Key);
+                var sc = new Scanner(e.Env); var odd = s.Accounts.SelectMany(a => a.Cards.Values).Where(c => c.Problem == null && (c.NotEligible == Why.Unproven || c.NotEligible == Why.ManyTexts)).GroupBy(c => c.CliSessionId).Select(g => g.First()).ToList();
+                foreach (var c in odd.Take(12)) l.Add("  refused: " + sc.Facts(c));
                 if (s.NewFields.Count > 0) l.Add("new names: " + string.Join(", ", s.NewFields));
             }
             if (e.Env.Sandbox == null) foreach (string b in DesktopProbe.Blockers()) l.Add("  open: " + Mask(b));

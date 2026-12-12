@@ -39,9 +39,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 ## Expected SHA-256
 
 ```
-b755771eae3b4a80c7ce44d09a336ea6bad9528496a94b3e2f63f2725d72e747  ClaudeSidebarSync.exe
-210726bcae3b829a01b6358aa79866f1d19252ef8ce8b4d7b14d5ee1124785cd  Setup.exe
-e820047d2cd12058db06c8ad3ed241aa3d0ff922ec608412a4a0514587599cb2  Tests.exe
+098a49f867d92fc4710cb92bfe7db2dc2a8b2ef223b93ebee0474bb22383ff97  ClaudeSidebarSync.exe
+e0ce6377af12f882d92641fcc17a6a1b10fbdca739aa0320e555ceb7d6eb9214  Setup.exe
+4c12ab4747eab5f7a559e7d6965996219a6c811dde49e8f41c6fff41248fdc5f  Tests.exe
 ```
 
 To trace the released `Setup.exe` to this source, build it and compare the second line with `SHA256SUMS.txt`. A copy of this repository was built in another folder: all three files were identical. That was done on the same PC, not on a second one.
