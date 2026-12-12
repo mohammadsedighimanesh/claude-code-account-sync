@@ -1,0 +1,105 @@
+Claude Sidebar Sync 6.0.0 - test results
+
+REAL USE
+  5.2.0 (same sync engine): one user reported that it works with the real Claude app on Windows. No details were recorded.
+  6.0.0 with the real Claude app: NOT TESTED
+  Windows 10: NOT TESTED
+  Real restart of Windows: NOT TESTED (simulated below)
+
+AUTOMATIC TESTS WITH GENERATED DATA (Windows 11 x64)
+  Run 1: 89 passed, 0 failed, 0 not run
+  Run 2: 89 passed, 0 failed, 0 not run
+
+  PASS  A -> B -> A: both directions, then nothing left to do
+  PASS  three accounts and the older folder layout
+  PASS  approvals, connectors and summaries never cross accounts
+  PASS  unapproved account is neither read into nor written to
+  PASS  deduplication by conversation ID
+  PASS  deleted chat is not brought back (Claude's deletion marker)
+  PASS  removed chat is not brought back even without a marker
+  PASS  archive state is preserved on both sides
+  PASS  rename on one side spreads; rename on both sides is a conflict
+  PASS  a refresh keeps every other value of the target exactly
+  PASS  conversation that moved on is followed; diverged ones are a conflict
+  PASS  default is dry-run: nothing is written anywhere in Claude's folders
+  PASS  nothing is written while Desktop is open, or if it opens midway
+  PASS  corrupted and unsupported records are skipped and left alone
+  PASS  corrupted copy in the target is never replaced
+  PASS  unknown folder layout blocks that account (fail closed)
+  PASS  cloud, missing, mismatched and ambiguous transcripts are excluded
+  PASS  links (junctions) are not followed
+  PASS  concurrent change between preview and write is detected
+  PASS  locked file: bounded retries, then skipped; short lock succeeds
+  PASS  concurrent writer: 200 rewrites during repeated syncs lose nothing
+  PASS  damaged settings or ledger return to dry-run with no approvals
+  PASS  log contains no titles or project paths
+  PASS  undo restores the exact previous bytes and pauses automation
+  PASS  undo leaves records that Claude changed afterwards
+  PASS  crash at each step: files stay whole, recovery and undo work
+  PASS  tampered journal cannot redirect undo outside the sidebar folder
+  PASS  D01 following a moved conversation keeps a local rename
+  PASS  D02 with three accounts a rename spreads from any copy; two different renames are a conflict
+  PASS  D03 unknown fields (unsupported Claude update) stop every write until accepted; automatic must be re-earned
+  PASS  D03 other update effects: new record kind, changed types, missing fields, new files and folders
+  PASS  D04 an allow-listed field with an unexpected type is rejected
+  PASS  D05 a card that was locked during undo can still be undone
+  PASS  D06 undo refuses an account whose approval was withdrawn
+  PASS  D07 an edited journal cannot delete or change a genuine card, even with a valid checksum
+  PASS  D08 a chat added just before a crash and then removed is not added again
+  PASS  D09 damaged settings do not discard the memory of removed chats
+  PASS  D10 titles that never agreed are a conflict, not an overwrite
+  PASS  D11 project paths over 260 characters do not break the scan
+  PASS  D12 a change in the last microseconds before a write or an undo is put back
+  PASS  D13 pause, exit and approval are honoured between two cards
+  PASS  process killed at each step of sync and undo: files whole, recovery complete
+  PASS  C1 a card that disappears is reported, never added by itself, and comes back when the user asks
+  PASS  C1 a deliberate deletion (marker) is never offered or restored; 'it was deliberate' is remembered
+  PASS  C1 all cards of an account disappear at once: nothing is deleted elsewhere, all can be restored
+  PASS  C2 one conversation is added once, whatever order and number of cards point to it
+  PASS  C2 following a conversation cannot create a second card of it; unreadable records count too
+  PASS  C3 every fact is checked again right before the write
+  PASS  C3 Claude opens at the very last moment: nothing is written; a change elsewhere does not stop the rest
+  PASS  C4 undo leaves a card alone that another process wrote, even with identical content
+  PASS  C4 undo of a card that was removed after the sync does not make the tool add it again
+  PASS  C4 after a crash, only proven writes can be undone
+  PASS  C4 a replace or an undo that was cut in half is completed at the next start
+  PASS  C5 conversation ID and project folder must come from the same transcript record
+  PASS  C6 cloud and remote records are never created, replaced or changed, in any kind of change
+  PASS  C7 Stop works in the middle of an automatic sync and stays after a restart
+  PASS  backup: made before the first sync, holds every card exactly, and without it nothing is written
+  PASS  backup: chosen transcripts are copied and verified; earlier parts included; originals unchanged; same text stored once
+  PASS  restore from backup: card lost everywhere, then card and transcript lost; only what was chosen
+  PASS  restore never overwrites: existing transcript and existing card win; a damaged or redirected backup is refused
+  PASS  missing project folder: chat is not written and is named as a problem; it syncs when the folder is back
+  PASS  numbers per account: total, synced, waiting, problems
+  PASS  watcher: queue while open, sync after close, new sessions need no click
+  PASS  watcher: automatic writes need live + validated + automatic; new account is announced, not synced
+  PASS  D14 while Desktop is open the background opens no card or transcript, so Claude's own saves cannot fail
+  PASS  simulated: 8 accounts, bought one after the other, 24 switches; every chat once in every account with all messages
+  PASS  other computers: every known install layout works after one consent, with a running monitor
+  PASS  other Claude versions: unknown fields and files present at the consent do not stop the sync; later ones do, until accepted
+  PASS  the window's state names the obstacle and the remedy; the report has no chat names, no account names and no full IDs
+  PASS  language: follows Windows first, an upgrade from a Persian-only version stays Persian, the user's choice is kept
+  PASS  automatic for all accounts: an unticked account stays out, also after a restart; damaged settings turn it off
+  PASS  simulated A -> B -> A, 20 full cycles with the background monitor (Desktop and accounts are simulated)
+  PASS  installer: install, startup entry, start in tray, upgrade, uninstall (redirected folders and registry)
+  PASS  installer: keeps the startup choice on upgrade, refuses a downgrade, cleans old uninstall copies
+  PASS  upgrade from the delivered V3: program replaced, old state leads to dry-run, cards untouched
+  PASS  upgrade from the delivered V4: preview mode, cards untouched, memory of removed chats kept, backups survive uninstall
+  PASS  window: a changed Claude stops the sync until the button is pressed, then it goes on by itself
+  PASS  buttons: pause, continue, undo, start again and help work through the real window
+  PASS  real program: the language button rebuilds the window in the other language and syncing goes on
+  PASS  windows render in both languages (screenshots saved)
+  PASS  C7 real program, real window: Stop pressed during an automatic sync ends it after the current card; Continue finishes
+  PASS  simulated Windows restart: program killed, then started by its stored startup command; chats of both accounts continue to sync
+  PASS  window: start opens the choice of accounts; the ticked ones sync, an unticked one stays out, also after a restart
+  PASS  real installer window in both languages: one click on Install is enough; accounts that come later are included
+  PASS  real installer window: with the box for work accounts ticked, nothing is synced before the accounts are chosen, also on an upgrade
+  PASS  window: the restore button appears only when a chat disappeared, and brings back only the ticked one
+  PASS  every text of the interface exists in Persian and in English, with the right direction
+  PASS  CLI/Desktop process classification
+  PASS  binaries: no network or crypto-store types, only the expected native calls
+
+b755771eae3b4a80c7ce44d09a336ea6bad9528496a94b3e2f63f2725d72e747  ClaudeSidebarSync.exe
+210726bcae3b829a01b6358aa79866f1d19252ef8ce8b4d7b14d5ee1124785cd  Setup.exe
+e820047d2cd12058db06c8ad3ed241aa3d0ff922ec608412a4a0514587599cb2  Tests.exe
