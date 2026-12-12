@@ -74,7 +74,7 @@ Full list: [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md)
 
 ## How well is it tested?
 
-The automatic tests ([results](TEST-RESULTS.txt)) use generated data. With the real Claude app, one user has confirmed that version 6.1 works, with several accounts and about 100 chats. Windows 10 was not tested.
+The automatic tests ([results](TEST-RESULTS.txt)) use generated data. With the real Claude app, one user has confirmed that version 6.1 works. Windows 10 was not tested.
 
 ## Uninstall
 
